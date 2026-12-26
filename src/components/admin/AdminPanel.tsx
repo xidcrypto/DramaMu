@@ -6,6 +6,7 @@ import {
   Loader2, LogOut, Play, PlugZap, RefreshCw, Server, ShieldCheck, Star, Trash2, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DramaDownloads } from "./DramaDownloads";
 
 interface MediaRow {
   key: string; provider: string; category: string; external_id: string; slug: string; title: string;
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: "ringkasan", label: "Ringkasan", icon: LayoutDashboard },
   { id: "koneksi", label: "Koneksi API", icon: PlugZap },
   { id: "konten", label: "Kelola Konten", icon: Film },
+  { id: "download", label: "Download Drama", icon: Download },
   { id: "sistem", label: "Cache & Data", icon: Database },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -282,6 +284,7 @@ export function AdminPanel() {
               {section === "ringkasan" ? <>Selamat datang<span className="text-[#e50914]">.</span></> :
                section === "koneksi" ? <>Koneksi <span className="text-gradient">API</span></> :
                section === "konten" ? <>Kelola <span className="text-gradient">konten</span></> :
+               section === "download" ? <>Download <span className="text-gradient">drama</span></> :
                <>Cache &amp; <span className="text-gradient">data</span></>}
             </h1>
           </div>
@@ -292,6 +295,8 @@ export function AdminPanel() {
         </header>
 
         {msg && <p role="status" className="mt-6 flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-3.5 text-sm text-zinc-200"><Activity className="h-4 w-4 shrink-0 text-[#e50914]" aria-hidden />{msg}</p>}
+
+        {section === "download" && <DramaDownloads />}
 
         {section === "ringkasan" && (
           <>
