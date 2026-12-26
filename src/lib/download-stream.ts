@@ -31,7 +31,7 @@ export function validateDownloadUrl(value: string) {
 }
 
 /** Resolve once, pin the public IP for the socket, and revalidate every redirect. */
-async function openSource(value: string, signal: AbortSignal, range?: string, redirects = 0): Promise<IncomingMessage> {
+async function openSource(value: string, signal: AbortSignal, range?: string, redirects = 0, accept = "video/mp4,application/octet-stream;q=0.8"): Promise<IncomingMessage> {
   const url = validateDownloadUrl(value);
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = await lookup(hostname, { all: true });
@@ -40,7 +40,7 @@ async function openSource(value: string, signal: AbortSignal, range?: string, re
   const upstream = await new Promise<IncomingMessage>((resolve, reject) => {
     const req = request(url, {
       signal,
-      headers: { Accept: "video/mp4,application/octet-stream;q=0.8", "Accept-Encoding": "identity", ...(range ? { Range: range } : {}) },
+      headers: { Accept: accept, "Accept-Encoding": "identity", ...(range ? { Range: range } : {}) },
       // Pin the checked DNS result; never allow a second DNS lookup at connect time.
       lookup: (_host, options, done) => {
         if (options.all) done(null, [address]);
@@ -55,7 +55,7 @@ async function openSource(value: string, signal: AbortSignal, range?: string, re
     const location = upstream.headers.location;
     upstream.destroy();
     if (!location || redirects >= 3) throw new Error("DOWNLOAD_REDIRECT_FAILED");
-    return openSource(new URL(location, url).href, signal, range, redirects + 1);
+    return openSource(new URL(location, url).href, signal, range, redirects + 1, accept);
   }
   return upstream;
 }
@@ -80,4 +80,28 @@ export async function downloadResponse(url: string, filename: string, signal: Ab
     if (typeof value === "string") headers.set(key, value);
   }
   return new Response(Readable.toWeb(upstream) as unknown as ReadableStream<Uint8Array>, { status, headers });
+}
+
+export async function coverDownloadResponse(url: string, title: string, signal: AbortSignal) {
+  const upstream = await openSource(url, signal, undefined, 0, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8");
+  const contentType = String(upstream.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  const extensions: Record<string, string> = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif",
+    "image/gif": "gif", "image/heic": "heic", "image/heif": "heif",
+  };
+  const extension = extensions[contentType];
+  if (upstream.statusCode !== 200 || !extension) {
+    upstream.destroy();
+    return Response.json({ ok: false, message: "Cover belum dapat diunduh atau format gambar belum didukung." }, { status: 502, headers: { "Cache-Control": "no-store" } });
+  }
+  const name = title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9 -]/g, "").trim().replace(/\s+/g, "-").slice(0, 100) || "DramaMu";
+  const headers = new Headers({
+    "Content-Type": contentType,
+    "Content-Disposition": `attachment; filename="${name}-Cover.${extension}"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  const length = upstream.headers["content-length"];
+  if (typeof length === "string") headers.set("Content-Length", length);
+  return new Response(Readable.toWeb(upstream) as unknown as ReadableStream<Uint8Array>, { headers });
 }

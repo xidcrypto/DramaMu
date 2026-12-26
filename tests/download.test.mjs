@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPublicAddress, validateDownloadUrl, downloadResponse } from "../src/lib/download-stream.ts";
+import { isPublicAddress, validateDownloadUrl, downloadResponse, coverDownloadResponse } from "../src/lib/download-stream.ts";
 import { downloadFilename } from "../src/lib/download-policy.ts";
 import dns from "node:dns/promises";
 import https from "node:https";
@@ -73,6 +73,39 @@ test("streams partial files with attachment headers and rechecks redirect destin
     redirect = true;
     await assert.rejects(() => downloadResponse("https://cdn.example/a.mp4", "episode.mp4", new AbortController().signal, "bytes=0-24"), /INVALID_DOWNLOAD_HOST/);
     assert.equal(requests, 2, "private redirect must not open another socket");
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
+test("cover downloads preserve image format and reject HTML responses", async (t) => {
+  let contentType = "image/webp";
+  const bytes = Buffer.from("synthetic-image-fixture");
+  t.mock.method(dns, "lookup", async () => [{ address: "8.8.8.8", family: 4 }]);
+  t.mock.method(https, "request", (_url, options, callback) => {
+    assert.match(options.headers.Accept, /image\/webp/);
+    const request = new EventEmitter();
+    request.setTimeout = () => request;
+    request.end = () => queueMicrotask(() => {
+      const source = new PassThrough();
+      source.statusCode = 200;
+      source.headers = { "content-type": contentType, "content-length": String(bytes.length) };
+      callback(source);
+      source.end(bytes);
+    });
+    return request;
+  });
+  syncBuiltinESMExports();
+  try {
+    const response = await coverDownloadResponse("https://cdn.example/cover", 'Drama\r\n"/Satu', new AbortController().signal);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/webp");
+    assert.equal(response.headers.get("content-disposition"), 'attachment; filename="DramaSatu-Cover.webp"');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+    contentType = "text/html";
+    const rejected = await coverDownloadResponse("https://cdn.example/cover", "Drama", new AbortController().signal);
+    assert.equal(rejected.status, 502);
   } finally {
     t.mock.restoreAll();
     syncBuiltinESMExports();

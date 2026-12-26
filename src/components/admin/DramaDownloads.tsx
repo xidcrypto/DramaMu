@@ -5,7 +5,7 @@ import { Download, Film, Loader2, LockKeyhole, Search } from "lucide-react";
 
 interface Title { key: string; title: string; provider: string; episode_count: number | null; }
 interface Detail {
-  key: string; title: string; provider: string; description: string; episodeCount: number;
+  key: string; title: string; provider: string; description: string; cover: string; episodeCount: number;
   streamRequiresKey: boolean; downloadSupported: boolean;
   episodes: { number: number; title: string; id?: string; locked: boolean }[];
 }
@@ -79,6 +79,7 @@ export function DramaDownloads() {
       {detail && <div className="glass rounded-2xl p-5 sm:p-6">
         <div className="flex items-start gap-3"><Film className="mt-1 shrink-0 text-red-500" /><div className="min-w-0"><h2 className="text-xl font-semibold text-white">{detail.title}</h2><p className="mt-1 text-sm text-zinc-400">{detail.provider} · {detail.episodeCount} episode{detail.streamRequiresKey ? " · Memerlukan API key" : ""}</p></div></div>
         {detail.description && <p className="mt-4 max-h-40 overflow-auto text-sm leading-relaxed text-zinc-400">{detail.description}</p>}
+        {detail.cover ? <a href={`/api/admin/cover?${new URLSearchParams({ key: detail.key })}`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white hover:bg-white/10"><Download size={16} /> Download Cover<span className="sr-only"> (tab baru)</span></a> : <p className="mt-4 text-sm text-zinc-500">Cover belum tersedia.</p>}
         {!detail.downloadSupported && <p className="mt-4 text-sm text-amber-200">Download MP4 langsung belum tersedia untuk provider ini.</p>}
         <label className="mt-6 block text-sm text-zinc-300">Cari nomor atau judul episode<input className={`${field} mt-2`} value={episodeQuery} onChange={e => setEpisodeQuery(e.target.value)} placeholder="Contoh: 12" /></label>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
